@@ -64,4 +64,4 @@ console.log('ok');
 `;
 
 new Function('assert', 'document', 'window', 'addEventListener', 'requestAnimationFrame',
-  read('levels.js') + read('game.js') + checks)(assert, document, {}, () => {}, () => {});
+  read('levels.js') + read('art.js') + read('game.js') + checks)(assert, document, {}, () => {}, () => {});

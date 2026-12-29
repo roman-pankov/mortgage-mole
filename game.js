@@ -13,6 +13,10 @@ const DEATHS = {
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+const SCALE = Math.min(3, window.devicePixelRatio || 1);
+canvas.width = WIDTH * SCALE;
+canvas.height = HEIGHT * SCALE;
+ctx.scale(SCALE, SCALE);
 const button = document.getElementById('flash');
 let state, audio, started;
 
@@ -93,14 +97,17 @@ function collect() {
   state.dug.add(k);
   if (state.gems.delete(k)) {
     state.score += GEM;
+    popup(m.x, m.y, `+${GEM}`, '#8dffc4');
     sound(880);
   }
   if (state.money.delete(k)) {
     state.score += MONEY;
+    popup(m.x, m.y, `+${MONEY} ₽`, '#ffd23f');
     sound(1320, 0.2);
   }
   if (state.flies.delete(k)) {
     state.light = Math.min(100, state.light + 40);
+    popup(m.x, m.y, 'Свет!', '#e9ff6b');
     sound(520, 0.2, 'sine');
   }
 }
@@ -236,124 +243,13 @@ function update(dt) {
   }
 }
 
-function circle(x, y, r, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-const center = (x, y) => [x * CELL + CELL / 2, TOP + y * CELL + CELL / 2];
-const cell = k => center(...k.split(',').map(Number));
-
-function text(value, x, y, size, align = 'center', color = '#fff') {
-  ctx.fillStyle = color;
-  ctx.font = `bold ${size}px system-ui`;
-  ctx.textAlign = align;
-  ctx.fillText(value, x, y);
-}
-
-function drawField() {
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const k = key(x, y);
-      ctx.fillStyle = state.stone.has(k) ? '#6d6f78' : state.dug.has(k) ? '#2b1d14'
-        : state.clay.has(k) ? '#a8462f' : (x + y) % 2 ? '#8a5530' : '#80502c';
-      ctx.fillRect(x * CELL, TOP + y * CELL, CELL, CELL);
-    }
-  }
-  const [ex, ey] = center(...state.exit);
-  ctx.fillStyle = exitOpen() ? '#7dff7a' : '#555';
-  ctx.fillRect(ex - 18, ey - 20, 36, 40);
-  text(exitOpen() ? '⌂' : '×', ex, ey + 10, 30, 'center', '#222');
-
-  for (const k of state.gems) {
-    const [x, y] = cell(k);
-    ctx.fillStyle = '#2fe08a';
-    ctx.beginPath();
-    ctx.moveTo(x, y - 14);
-    ctx.lineTo(x + 12, y);
-    ctx.lineTo(x, y + 14);
-    ctx.lineTo(x - 12, y);
-    ctx.fill();
-  }
-  for (const k of state.money) {
-    const [x, y] = cell(k);
-    for (const dx of [-11, 11, 0]) circle(x + dx, y + (dx ? 10 : -2), 11, '#ffd23f');
-    text('₽', x, y + 4, 15, 'center', '#5a3d10');
-  }
-  for (const o of state.objects) {
-    let [x, y] = center(...pos(o));
-    if (o.wobble && !o.fallen) x += Math.sin(o.wobble * 40) * 3;
-    if (o.chest) {
-      ctx.fillStyle = '#c98a2b';
-      ctx.fillRect(x - 19, y - 14, 38, 32);
-      ctx.fillStyle = '#5a3d10';
-      ctx.fillRect(x - 19, y - 4, 38, 5);
-      ctx.fillStyle = '#ffd23f';
-      ctx.fillRect(x - 5, y - 7, 10, 12);
-    } else {
-      circle(x, y, 21, '#a7a9b2');
-      circle(x - 6, y - 7, 6, '#c4c6ce');
-    }
-  }
-  for (const b of state.bugs) {
-    const [x, y] = center(...pos(b));
-    circle(x, y, 17, b.digger ? '#9b59d0' : '#e0465a');
-    if (b.stun > 0) {
-      text('✶ ✶', x, y + 2, 16);
-    } else {
-      for (const dx of [-7, 7]) {
-        circle(x + dx, y - 4, 5, '#fff');
-        circle(x + dx, y - 3, 2, '#000');
-      }
-    }
-  }
-  const [x, y] = center(...pos(state.mole));
-  const [dx, dy] = DIRS[state.mole.dir];
-  circle(x, y, 18, '#5b4a57');
-  circle(x + dx * 14, y + dy * 14, 7, '#ff9db0');
-  circle(x - 6, y - 5, 3, '#fff');
-  circle(x + 6, y - 5, 3, '#fff');
-  circle(x, y - 17, 6, '#ffd23f');
-}
-
-function drawDarkness() {
-  const [x, y] = center(...pos(state.mole));
-  const radius = CELL * (1.4 + 3.6 * state.light / 100);
-  const dark = ctx.createRadialGradient(x, y, radius * 0.5, x, y, radius);
-  dark.addColorStop(0, 'rgba(0,0,0,0)');
-  dark.addColorStop(1, 'rgba(0,0,0,0.96)');
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, TOP, WIDTH, ROWS * CELL);
-  // светлячки и открытый выход видны в темноте
-  for (const k of state.flies) circle(...cell(k), 6, '#e9ff6b');
-  if (exitOpen()) text('⌂', ...center(state.exit[0], state.exit[1] + 0.2), 30, 'center', '#7dff7a');
-  if (state.flash) {
-    ctx.fillStyle = `rgba(255,255,220,${state.flash * 2})`;
-    ctx.fillRect(0, TOP, WIDTH, ROWS * CELL);
-  }
-}
-
-function overlay(...lines) {
-  ctx.fillStyle = 'rgba(0,0,0,0.78)';
-  ctx.fillRect(12, 250, WIDTH - 24, 50 + lines.length * 34);
-  lines.forEach((line, i) => text(line, WIDTH / 2, 292 + i * 34, i ? 18 : 22));
-}
-
 function draw() {
   ctx.fillStyle = '#111';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  drawField();
+  drawScene();
   drawDarkness();
-
-  text(`Уровень ${state.index + 1}/${LEVELS.length}`, 10, 22, 17, 'left');
-  text(`${state.score} / ${LEVELS[state.index].quota} ₽`, WIDTH / 2, 22, 17, 'center', exitOpen() ? '#7dff7a' : '#fff');
-  text(`Всего ${state.total}`, WIDTH - 10, 22, 17, 'right');
-  ctx.fillStyle = '#333';
-  ctx.fillRect(10, 34, WIDTH - 20, 12);
-  ctx.fillStyle = '#ffd23f';
-  ctx.fillRect(10, 34, (WIDTH - 20) * state.light / 100, 12);
+  drawEffects();
+  drawHud();
 
   if (state.won) overlay('Ипотека закрыта!', `Заработано: ${state.total} ₽`, 'Коснись, чтобы взять новую');
   else if (state.paused) overlay('Пауза');
