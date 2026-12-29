@@ -44,6 +44,16 @@ update(1 / 60);
 assert(state.index === 1 && state.total === LEVELS[0].quota, 'exit leads to next level');
 
 loadLevel(0, 0);
+state.bugs = [];
+go('right');
+for (let i = 0; i < 30; i++) update(1 / 60);
+stop();
+for (let i = 0; i < 60; i++) update(1 / 60);
+const stopped = state.mole.x;
+for (let i = 0; i < 60; i++) update(1 / 60);
+assert(stopped > 0 && state.mole.x === stopped, 'mole stops after release');
+
+loadLevel(0, 0);
 for (let i = 0; i < 300000; i++) {
   if (i % 40 === 0) go(Object.keys(DIRS)[Math.random() * 4 | 0]);
   if (i % 200 === 0) flash();

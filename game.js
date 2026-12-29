@@ -118,10 +118,7 @@ function moveMole(dt) {
     const [dx, dy] = DIRS[state.want];
     const x = m.x + dx, y = m.y + dy;
     m.dir = state.want;
-    if (!passable(x, y)) {
-      state.want = null;
-      return;
-    }
+    if (!passable(x, y)) return;
     const k = key(x, y);
     step(m, state.want, state.dug.has(k) ? 4.5 : state.clay.has(k) ? 1.8 : 3.8);
   }
@@ -361,7 +358,7 @@ function draw() {
   if (state.won) overlay('Ипотека закрыта!', `Заработано: ${state.total} ₽`, 'Коснись, чтобы взять новую');
   else if (state.paused) overlay('Пауза');
   else if (!state.ready) {
-    overlay(state.message || 'Крот взял нору в ипотеку', 'Свайп — идти, касание — стоп',
+    overlay(state.message || 'Крот взял нору в ипотеку', 'Веди пальцем и держи, чтобы идти',
       `Собери ${LEVELS[state.index].quota} ₽ и найди выход`);
   }
   button.disabled = state.light < FLASH_COST;
@@ -379,6 +376,11 @@ function go(dir) {
   state.want = dir;
 }
 
+function stop() {
+  state.want = null;
+}
+
+const held = [];
 let touch = null;
 addEventListener('pointerdown', e => {
   if (e.target !== button) touch = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
@@ -392,10 +394,15 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', e => {
   if (!touch || e.pointerId !== touch.id) return;
-  if (!touch.swiped) go(null);
+  if (touch.swiped) stop();
+  else go(null);
   touch = null;
 });
-addEventListener('pointercancel', () => { touch = null; });
+addEventListener('pointercancel', e => {
+  if (!touch || e.pointerId !== touch.id) return;
+  stop();
+  touch = null;
+});
 button.addEventListener('pointerdown', () => {
   unlockAudio();
   flash();
@@ -403,12 +410,26 @@ button.addEventListener('pointerdown', () => {
 addEventListener('keydown', e => {
   const dir = KEYS[e.code];
   if (dir || e.code === 'Space') e.preventDefault();
-  if (dir) go(dir);
+  if (dir && !e.repeat) {
+    held.push(dir);
+    go(dir);
+  }
   if (e.code === 'Space' && !e.repeat) flash();
   if (e.code === 'Enter' && state.won) go(null);
   if (e.code === 'KeyP') state.paused = !state.paused;
 });
-addEventListener('blur', () => { if (state.ready) state.paused = true; });
+addEventListener('keyup', e => {
+  const i = held.lastIndexOf(KEYS[e.code]);
+  if (i < 0) return;
+  held.splice(i, 1);
+  state.want = held[held.length - 1] || null;
+});
+addEventListener('blur', () => {
+  held.length = 0;
+  touch = null;
+  stop();
+  if (state.ready) state.paused = true;
+});
 
 function initTelegram() {
   const app = window.Telegram && window.Telegram.WebApp;
