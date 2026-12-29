@@ -38,11 +38,19 @@ state.bugs = [];
 const chest = state.objects.find(o => o.chest);
 state.dug.add(key(chest.x, chest.y + 1));
 for (let i = 0; i < 180; i++) update(1 / 60);
-assert(state.objects.includes(chest), 'fallen chest stays whole');
-state.mole = actor(chest.x - 1, chest.y);
+assert(!state.objects.includes(chest) && state.money.size === 1, 'fallen chest turns into money');
+const [cx, cy] = [...state.money][0].split(',').map(Number);
+state.mole = actor(cx, cy);
+update(1 / 60);
+assert(!state.money.size && state.score === CHEST, 'money is collected');
+
+loadLevel(0, 0);
+Object.assign(state, { ready: true, bugs: [] });
+const whole = state.objects.find(o => o.chest);
+state.mole = actor(whole.x - 1, whole.y);
 go('right');
 update(1 / 60);
-assert(!state.objects.includes(chest) && state.score >= CHEST, 'chest is collected');
+assert(!state.objects.includes(whole) && state.score >= CHEST, 'chest is collected');
 
 loadLevel(0, 0);
 Object.assign(state, { ready: true, score: LEVELS[0].quota });

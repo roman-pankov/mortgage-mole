@@ -171,6 +171,15 @@ function drawGem(x, y, phase) {
   }
 }
 
+function drawCoins(x, y) {
+  circle(x, y, 30, radial(x, y, 30, 'rgba(255,200,60,0.45)', 'rgba(255,200,60,0)'));
+  for (const [dx, dy] of [[-12, 11], [12, 11], [-3, 2], [6, -8]]) {
+    circle(x + dx, y + dy, 10, '#c98a12');
+    circle(x + dx, y + dy - 1.5, 9, '#ffd23f');
+    text('₽', x + dx, y + dy + 3, 12, 'center', '#8a5a00');
+  }
+}
+
 function drawChest(x, y) {
   circle(x, y, 30, radial(x, y, 30, 'rgba(255,200,60,0.35)', 'rgba(255,200,60,0)'));
   shadow(x, y + 20, 21);
@@ -289,6 +298,7 @@ function drawScene() {
     const [x, y] = cell(k);
     drawGem(x, y, Math.floor(noise(x, y, 1) * 30));
   }
+  for (const k of state.money) drawCoins(...cell(k));
   for (const o of state.objects) {
     let [x, y] = center(...pos(o));
     if (o.wobble && !o.fallen) x += Math.sin(o.wobble * 40) * 3;

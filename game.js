@@ -61,7 +61,7 @@ function loadLevel(month, total, message) {
     month, index, total, shake: 0, message, score: 0, light: 100, want: null, flash: 0, time: 0,
     ready: false, won: false, paused: false, deposit: null,
     dug: new Set(), clay: new Set(), stone: new Set(), gems: new Set(), flies: new Set(),
-    objects: [], bugs: [],
+    money: new Set(), objects: [], bugs: [],
   };
   LEVELS[index].map.forEach((row, y) => [...row].forEach((c, x) => {
     const k = key(x, y);
@@ -103,6 +103,11 @@ function collect() {
     popup(m.x, m.y, `+${GEM}`, '#8dffc4');
     sound(880);
   }
+  if (state.money.delete(k)) {
+    state.score += CHEST;
+    popup(m.x, m.y, `+${CHEST} ₽`, '#ffd23f');
+    sound(1320, 0.2);
+  }
   if (state.flies.delete(k)) {
     state.light = Math.min(100, state.light + 40);
     popup(m.x, m.y, 'Свет!', '#e9ff6b');
@@ -141,6 +146,10 @@ function land(o) {
   if (o.fallen) {
     sound(90, 0.15);
     state.shake = 0.25;
+    if (o.chest) {
+      state.objects.splice(state.objects.indexOf(o), 1);
+      state.money.add(key(o.x, o.y));
+    }
   }
   o.fallen = 0;
   o.wobble = 0;
