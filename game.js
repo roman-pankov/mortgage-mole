@@ -5,6 +5,7 @@ const KEYS = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
 };
+const DEPOSIT_TIME = 2.2;
 const GEM = 10, CHEST = 50, FLASH_COST = 30, FLASH_RANGE = 3;
 const DEATHS = {
   bug: ['Коллектор нашёл должника.', 'Банк передал твоё дело коллекторам.', 'Они всего лишь хотели поговорить.'],
@@ -56,7 +57,7 @@ function unlockAudio() {
 function loadLevel(index, total, message) {
   state = {
     index, total, message, score: 0, light: 100, want: null, flash: 0, time: 0,
-    ready: false, won: false, paused: false,
+    ready: false, won: false, paused: false, deposit: null,
     dug: new Set(), clay: new Set(), stone: new Set(), gems: new Set(), flies: new Set(),
     objects: [], bugs: [],
   };
@@ -201,7 +202,7 @@ function moveBugs(dt) {
 }
 
 function flash() {
-  if (!state.ready || state.won || state.paused || state.light < FLASH_COST) return;
+  if (!state.ready || state.won || state.paused || state.deposit !== null || state.light < FLASH_COST) return;
   state.light -= FLASH_COST;
   state.flash = 0.3;
   const [mx, my] = pos(state.mole);
@@ -217,6 +218,7 @@ function update(dt) {
   const level = state;
   state.time += dt;
   state.flash = Math.max(0, state.flash - dt);
+  if (state.deposit !== null) return deposit(dt);
   state.light = Math.max(0, state.light - dt * 1.6);
   moveMole(dt);
   moveObjects(dt);
@@ -226,16 +228,26 @@ function update(dt) {
 
   const m = state.mole;
   if (exitOpen() && m.t === 1 && m.x === state.exit[0] && m.y === state.exit[1]) {
-    const total = state.total + state.score;
-    track('level_done');
-    sound(660, 0.5, 'triangle');
-    if (state.index + 1 < LEVELS.length) {
-      loadLevel(state.index + 1, total, 'Платёж внесён. Следующий через месяц.');
-    } else {
-      state.total = total;
-      state.won = true;
-      track('game_done');
-    }
+    state.deposit = 0;
+    state.want = null;
+  }
+}
+
+function deposit(dt) {
+  const before = Math.floor(state.deposit / 0.25);
+  state.deposit += dt;
+  if (state.deposit < 1.6 && Math.floor(state.deposit / 0.25) > before) sound(700 + before * 80);
+  if (state.deposit < DEPOSIT_TIME) return;
+
+  const total = state.total + state.score;
+  track('level_done');
+  sound(660, 0.5, 'triangle');
+  if (state.index + 1 < LEVELS.length) {
+    loadLevel(state.index + 1, total, 'Платёж внесён. Следующий через месяц.');
+  } else {
+    state.total = total;
+    state.won = true;
+    track('game_done');
   }
 }
 
@@ -251,7 +263,7 @@ function draw() {
   else if (state.paused) overlay('Пауза');
   else if (!state.ready) {
     overlay(state.message || 'Крот взял нору в ипотеку', 'Веди пальцем и держи, чтобы идти',
-      `Собери ${LEVELS[state.index].quota} ₽ и найди выход`);
+      `Собери ${LEVELS[state.index].quota} ₽ и неси в банкомат`);
   }
   button.disabled = state.light < FLASH_COST;
 }

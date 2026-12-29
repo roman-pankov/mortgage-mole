@@ -44,7 +44,9 @@ assert(!state.objects.includes(chest) && state.score >= CHEST, 'chest is collect
 loadLevel(0, 0);
 Object.assign(state, { ready: true, score: LEVELS[0].quota });
 state.mole = actor(...state.exit);
-update(1 / 60);
+for (let i = 0; i < 60; i++) update(1 / 60);
+assert(state.index === 0 && state.deposit > 0, 'deposit animation plays');
+for (let i = 0; i < 120; i++) { update(1 / 60); draw(); }
 assert(state.index === 1 && state.total === LEVELS[0].quota, 'exit leads to next level');
 
 loadLevel(0, 0);

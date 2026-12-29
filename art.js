@@ -105,13 +105,30 @@ function drawTunnel(x, y) {
 function drawExit() {
   const [x, y] = center(...state.exit);
   const open = exitOpen();
-  box(x - 19, y - 22, 38, 44, 16, open ? '#4c8f3f' : '#4a3a30');
-  box(x - 14, y - 17, 28, 39, 12, open ? '#d8ffb0' : '#6b4f3a');
-  if (open) {
-    text('БАНК', x, y + 7, 11, 'center', '#2c5a22');
+  box(x - 20, y - 23, 40, 46, 5, open ? '#2f9e58' : '#59606b');
+  box(x - 17, y - 20, 34, 8, 2, '#f4f6fb');
+  text('БАНКОМАТ', x, y - 13.5, 6.5, 'center', '#1d2b47');
+  box(x - 14, y - 9, 28, 16, 2, open ? '#bff6ff' : '#2a2f38');
+  if (state.deposit !== null) {
+    const sum = Math.round(state.score * Math.min(1, state.deposit / 1.6));
+    text(state.deposit < 1.6 ? `${sum}₽` : '✔', x, y + 3, 11, 'center', '#14532d');
   } else {
-    line('#c9c9c9', 3, [x - 5, y + 1], [x - 5, y - 6], [x, y - 9], [x + 5, y - 6], [x + 5, y + 1]);
-    box(x - 8, y - 1, 16, 13, 3, '#ffd23f');
+    text(open ? '₽' : '×', x, y + 4, 13, 'center', open ? '#14532d' : '#8a919c');
+  }
+  box(x - 12, y + 11, 24, 4, 2, '#111');
+  for (const dx of [-8, -1, 6]) box(x + dx, y + 17, 4, 3, 1, '#dfe3ea');
+}
+
+// крот стоит сбоку от банкомата и отправляет купюры в щель
+function drawDeposit() {
+  if (state.deposit === null) return;
+  const [x, y] = center(...state.exit);
+  for (let i = 0; i < 6; i++) {
+    const p = (state.deposit - i * 0.22) / 0.5;
+    if (p <= 0 || p >= 1) continue;
+    const bx = x - 30 + 30 * p, by = y + 8 + 5 * p - Math.sin(p * Math.PI) * 34;
+    box(bx - 9, by - 5, 18, 10 * (p > 0.85 ? (1 - p) / 0.15 : 1), 2, '#8ee08a');
+    text('₽', bx, by + 3, 8, 'center', '#14532d');
   }
 }
 
@@ -188,11 +205,15 @@ function drawBug(b) {
 
 function drawMole() {
   const m = state.mole;
-  const [x, y] = center(...pos(m));
+  let [x, y] = center(...pos(m));
+  if (state.deposit !== null) {
+    x -= 46 * Math.min(1, state.deposit * 6);
+    m.face = 'right';
+  }
   const moving = m.t < 1;
   const walk = moving ? Math.sin(state.time * 20) * 4 : 0;
   const bob = moving ? Math.abs(walk) / 3 : Math.sin(state.time * 3) * 0.8;
-  if (m.dir === 'left' || m.dir === 'right') m.face = m.dir;
+  if (state.deposit === null && (m.dir === 'left' || m.dir === 'right')) m.face = m.dir;
   ctx.save();
   ctx.translate(x, y - bob);
   ctx.scale(m.face === 'left' ? -1 : 1, 1);
@@ -266,7 +287,12 @@ function drawDarkness() {
   if (exitOpen()) {
     const [ex, ey] = center(...state.exit);
     drawExit();
-    text('▼', ex, ey - 26 + Math.sin(state.time * 6) * 4, 18, 'center', '#7dff7a');
+    if (state.deposit === null) {
+      text('▼', ex, ey - 28 + Math.sin(state.time * 6) * 4, 18, 'center', '#7dff7a');
+    } else {
+      drawMole();
+      drawDeposit();
+    }
   }
   if (state.flash) {
     ctx.fillStyle = `rgba(255,255,220,${state.flash * 2})`;
