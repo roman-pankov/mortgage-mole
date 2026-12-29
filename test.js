@@ -5,9 +5,12 @@ const assert = require('assert');
 
 const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const gradient = { addColorStop() {} };
-const ctx = new Proxy({}, { get: (_, name) => () => (name === 'createRadialGradient' ? gradient : undefined), set: () => true });
+const ctx = new Proxy({}, { get: (_, name) => () => (String(name).endsWith('Gradient') ? gradient : undefined), set: () => true });
 const element = { getContext: () => ctx, addEventListener() {} };
 const document = { getElementById: () => element };
+
+let stored = null;
+const localStorage = { getItem: () => stored, setItem: (_, value) => { stored = value; } };
 
 const checks = `
 LEVELS.forEach(({ map, quota }, i) => {
@@ -48,6 +51,12 @@ for (let i = 0; i < 60; i++) update(1 / 60);
 assert(state.index === 0 && state.deposit > 0, 'deposit animation plays');
 for (let i = 0; i < 120; i++) { update(1 / 60); draw(); }
 assert(state.index === 1 && state.total === LEVELS[0].quota, 'exit leads to next level');
+assert(restore().month === 1 && restore().total === LEVELS[0].quota, 'progress is saved');
+loadLevel(6, DEBT - 100);
+assert(state.index === 1, 'levels repeat');
+Object.assign(state, { ready: true, score: 150, mole: actor(...state.exit) });
+for (let i = 0; i < 200; i++) update(1 / 60);
+assert(state.won && restore().month === 0, 'mortgage paid off');
 
 loadLevel(0, 0);
 state.bugs = [];
@@ -69,5 +78,8 @@ for (let i = 0; i < 300000; i++) {
 console.log('ok');
 `;
 
-new Function('assert', 'document', 'window', 'addEventListener', 'requestAnimationFrame',
-  read('levels.js') + read('art.js') + read('game.js') + checks)(assert, document, {}, () => {}, () => {});
+const html = read('index.html');
+assert(html.indexOf('id="reset"') < html.indexOf('src="game.js'), 'game.js loads after the elements it uses');
+
+new Function('assert', 'localStorage', 'document', 'window', 'addEventListener', 'requestAnimationFrame',
+  read('levels.js') + read('art.js') + read('game.js') + checks)(assert, localStorage, document, {}, () => {}, () => {});

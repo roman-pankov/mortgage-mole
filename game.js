@@ -6,6 +6,7 @@ const KEYS = {
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
 };
 const DEPOSIT_TIME = 2.2;
+const DEBT = 1000, SAVE_KEY = 'mortgage-mole';
 const GEM = 10, CHEST = 50, FLASH_COST = 30, FLASH_RANGE = 3;
 const DEATHS = {
   bug: ['Коллектор нашёл должника.', 'Банк передал твоё дело коллекторам.', 'Они всего лишь хотели поговорить.'],
@@ -54,9 +55,10 @@ function unlockAudio() {
   if (audio && audio.state === 'suspended') audio.resume();
 }
 
-function loadLevel(index, total, message) {
+function loadLevel(month, total, message) {
+  const index = month % LEVELS.length;
   state = {
-    index, total, message, score: 0, light: 100, want: null, flash: 0, time: 0,
+    month, index, total, shake: 0, message, score: 0, light: 100, want: null, flash: 0, time: 0,
     ready: false, won: false, paused: false, deposit: null,
     dug: new Set(), clay: new Set(), stone: new Set(), gems: new Set(), flies: new Set(),
     objects: [], bugs: [],
@@ -90,7 +92,7 @@ function die(reason) {
   const phrases = DEATHS[reason];
   track('death');
   sound(110, 0.4, 'sawtooth');
-  loadLevel(state.index, state.total, phrases[Math.floor(Math.random() * phrases.length)]);
+  loadLevel(state.month, state.total, phrases[Math.floor(Math.random() * phrases.length)]);
 }
 
 function collect() {
@@ -136,7 +138,10 @@ function moveMole(dt) {
 }
 
 function land(o) {
-  if (o.fallen) sound(90, 0.15);
+  if (o.fallen) {
+    sound(90, 0.15);
+    state.shake = 0.25;
+  }
   o.fallen = 0;
   o.wobble = 0;
 }
@@ -194,7 +199,7 @@ function moveBugs(dt) {
       if (dir) {
         const [dx, dy] = DIRS[dir];
         const soil = !state.dug.has(key(b.x + dx, b.y + dy));
-        step(b, dir, b.digger ? (soil ? 0.8 : 1.5) : 2 + state.index * 0.2);
+        step(b, dir, b.digger ? (soil ? 0.8 : 1.5) : 2 + Math.min(state.month, 8) * 0.2);
       }
     }
     if (near(b, state.mole)) return die('bug');
@@ -218,6 +223,7 @@ function update(dt) {
   const level = state;
   state.time += dt;
   state.flash = Math.max(0, state.flash - dt);
+  state.shake = Math.max(0, state.shake - dt);
   if (state.deposit !== null) return deposit(dt);
   state.light = Math.max(0, state.light - dt * 1.6);
   moveMole(dt);
@@ -242,24 +248,44 @@ function deposit(dt) {
   const total = state.total + state.score;
   track('level_done');
   sound(660, 0.5, 'triangle');
-  if (state.index + 1 < LEVELS.length) {
-    loadLevel(state.index + 1, total, 'Платёж внесён. Следующий через месяц.');
+  if (total < DEBT) {
+    loadLevel(state.month + 1, total, `Платёж ${state.score} ₽ внесён. Долг ${DEBT - total} ₽`);
+    save(state.month, total);
   } else {
     state.total = total;
     state.won = true;
+    save(0, 0);
     track('game_done');
   }
+}
+
+// в приватном режиме хранилище может быть недоступно: тогда играем без сохранения
+function save(month, total) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ month, total }));
+  } catch (e) {}
+}
+
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved && saved.month >= 0 && saved.total >= 0) return saved;
+  } catch (e) {}
+  return { month: 0, total: 0 };
 }
 
 function draw() {
   ctx.fillStyle = '#111';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.save();
+  if (state.shake) ctx.translate(Math.sin(state.time * 90) * state.shake * 14, 0);
   drawScene();
   drawDarkness();
   drawEffects();
+  ctx.restore();
   drawHud();
 
-  if (state.won) overlay('Ипотека закрыта!', `Заработано: ${state.total} ₽`, 'Коснись, чтобы взять новую');
+  if (state.won) overlay('Ипотека закрыта!', `Выплачено за ${state.month + 1} мес.`, 'Коснись, чтобы взять новую');
   else if (state.paused) overlay('Пауза');
   else if (!state.ready) {
     overlay(state.message || 'Крот взял нору в ипотеку', 'Веди пальцем и держи, чтобы идти',
@@ -287,7 +313,7 @@ function stop() {
 const held = [];
 let touch = null;
 addEventListener('pointerdown', e => {
-  if (e.target !== button) touch = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
+  if (e.target !== button && !e.target.closest?.('a')) touch = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
 });
 addEventListener('pointermove', e => {
   if (!touch || e.pointerId !== touch.id) return;
@@ -351,5 +377,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-loadLevel(0, 0);
+document.getElementById('reset').addEventListener('click', e => {
+  e.preventDefault();
+  save(0, 0);
+  loadLevel(0, 0);
+});
+
+const saved = restore();
+loadLevel(saved.month, saved.total, saved.month ? `С возвращением! Долг ${DEBT - saved.total} ₽` : '');
 requestAnimationFrame(frame);
