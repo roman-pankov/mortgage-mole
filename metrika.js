@@ -6,13 +6,19 @@ if (tracking) {
   window.ym.l = Date.now();
 }
 
+let metrikaStarted = false;
+
 function startMetrika() {
-  if (!tracking) return;
+  if (!tracking || metrikaStarted) return;
+  metrikaStarted = true;
   // Telegram передаёт данные игрока в адресе: убираем их до запуска счётчика
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + location.search);
   const script = document.createElement('script');
   script.async = true;
   script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + METRIKA_ID;
   document.head.appendChild(script);
   window.ym(METRIKA_ID, 'init', { accurateTrackBounce: true, trackLinks: true, webvisor: false });
 }
+
+// не ждём бесконечно, если telegram.org не отвечает
+setTimeout(startMetrika, 5000);
