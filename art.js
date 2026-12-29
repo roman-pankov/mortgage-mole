@@ -108,7 +108,7 @@ function drawExit() {
   box(x - 19, y - 22, 38, 44, 16, open ? '#4c8f3f' : '#4a3a30');
   box(x - 14, y - 17, 28, 39, 12, open ? '#d8ffb0' : '#6b4f3a');
   if (open) {
-    text('ДОМ', x, y + 7, 12, 'center', '#2c5a22');
+    text('БАНК', x, y + 7, 11, 'center', '#2c5a22');
   } else {
     line('#c9c9c9', 3, [x - 5, y + 1], [x - 5, y - 6], [x, y - 9], [x + 5, y - 6], [x + 5, y + 1]);
     box(x - 8, y - 1, 16, 13, 3, '#ffd23f');
@@ -116,7 +116,7 @@ function drawExit() {
 }
 
 function drawGem(x, y, phase) {
-  const tint = ['#2fe08a', '#4fc3ff', '#ff6fae'][phase % 3];
+  const tint = ['#7fdcff', '#a8ecff', '#62c8f5'][phase % 3];
   shape(tint, [x - 13, y - 5], [x - 7, y - 13], [x + 7, y - 13], [x + 13, y - 5], [x, y + 14]);
   shape('#ffffff55', [x - 7, y - 13], [x + 7, y - 13], [x + 4, y - 5], [x - 4, y - 5]);
   shape('#00000033', [x + 13, y - 5], [x, y + 14], [x + 4, y - 5]);
@@ -125,14 +125,6 @@ function drawGem(x, y, phase) {
     const r = (spark - 0.8) * 35;
     line('#fff', 1.5, [x - 7 - r, y - 9], [x - 7 + r, y - 9]);
     line('#fff', 1.5, [x - 7, y - 9 - r], [x - 7, y - 9 + r]);
-  }
-}
-
-function drawCoins(x, y) {
-  for (const [dx, dy] of [[-12, 11], [12, 11], [-3, 2], [6, -8]]) {
-    circle(x + dx, y + dy, 10, '#c98a12');
-    circle(x + dx, y + dy - 1.5, 9, '#ffd23f');
-    text('₽', x + dx, y + dy + 3, 12, 'center', '#8a5a00');
   }
 }
 
@@ -167,7 +159,15 @@ function drawBug(b) {
   line('#00000055', 2, [x, y - 3], [x, y + 17]);
   oval(x - 7, y + 5, 3, 4, '#00000044');
   oval(x + 7, y + 9, 3, 3, '#00000044');
-  if (b.digger) shape('#f2e2c4', [x - 6, y + 14], [x, y + 23], [x + 6, y + 14]);
+  shape('#f4f6fb', [x - 9, y], [x + 9, y], [x, y + 9]);
+  shape('#1d1016', [x - 2, y + 1], [x + 2, y + 1], [x + 3, y + 11], [x, y + 15], [x - 3, y + 11]);
+  line('#3b2414', 2, [x + 12, y + 8], [x + 12, y + 5], [x + 19, y + 5], [x + 19, y + 8]);
+  box(x + 8, y + 8, 15, 12, 2, '#6d4320');
+  box(x + 14, y + 11, 3, 3, 1, '#ffd23f');
+  if (b.digger) {
+    box(x - 23, y + 5, 13, 16, 1, '#f4f6fb');
+    text('₽', x - 16.5, y + 17, 11, 'center', '#c0263c');
+  }
   for (const dx of [-6, 6]) {
     circle(x + dx, y - 7, 5.5, '#fff');
     if (b.stun > 0) {
@@ -199,7 +199,11 @@ function drawMole() {
   oval(-9, 17 + walk / 2, 7, 4, '#e58c9c');
   oval(8, 17 - walk / 2, 7, 4, '#e58c9c');
   oval(-1, 1, 17, 18, '#6a5566');
-  oval(2, 7, 10, 10, '#8d7689');
+  // пиджак, рубашка, галстук
+  shape('#2f4368', [-17, 3], [-6, 1], [13, 7], [13, 15], [2, 19], [-12, 16]);
+  shape('#f4f6fb', [-2, 4], [11, 7], [4, 18]);
+  shape('#d93a50', [3, 7], [7, 8], [7, 16], [4, 19], [2, 15]);
+  line('#1d2b47', 1.5, [-2, 4], [4, 18], [11, 7]);
   oval(15, 3, 8, 6, '#f3a9b7');
   circle(21, 2, 4, '#e0607a');
   for (const dx of [2, 11]) {
@@ -208,7 +212,8 @@ function drawMole() {
   }
   line('#fff', 1, [15, 7], [23, 9]);
   box(9, 9, 3, 5, 1, '#fff');
-  oval(10 + walk / 2, 12, 6, 5, '#f3a9b7', 0.5);
+  line('#2f4368', 7, [-7, 7], [6 + walk / 2, 12]);
+  oval(10 + walk / 2, 13, 5, 4, '#f3a9b7', 0.5);
   // каска с фонарём
   ctx.fillStyle = '#ffb81f';
   ctx.beginPath();
@@ -232,7 +237,6 @@ function drawScene() {
     const [x, y] = cell(k);
     drawGem(x, y, Math.floor(noise(x, y, 1) * 30));
   }
-  for (const k of state.money) drawCoins(...cell(k));
   for (const o of state.objects) {
     let [x, y] = center(...pos(o));
     if (o.wobble && !o.fallen) x += Math.sin(o.wobble * 40) * 3;
@@ -261,6 +265,7 @@ function drawDarkness() {
   }
   if (exitOpen()) {
     const [ex, ey] = center(...state.exit);
+    drawExit();
     text('▼', ex, ey - 26 + Math.sin(state.time * 6) * 4, 18, 'center', '#7dff7a');
   }
   if (state.flash) {

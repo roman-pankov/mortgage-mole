@@ -35,7 +35,11 @@ state.bugs = [];
 const chest = state.objects.find(o => o.chest);
 state.dug.add(key(chest.x, chest.y + 1));
 for (let i = 0; i < 180; i++) update(1 / 60);
-assert(state.money.size === 1, 'chest breaks into money');
+assert(state.objects.includes(chest), 'fallen chest stays whole');
+state.mole = actor(chest.x - 1, chest.y);
+go('right');
+update(1 / 60);
+assert(!state.objects.includes(chest) && state.score >= CHEST, 'chest is collected');
 
 loadLevel(0, 0);
 Object.assign(state, { ready: true, score: LEVELS[0].quota });

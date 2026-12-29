@@ -5,9 +5,9 @@ const KEYS = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
 };
-const GEM = 10, MONEY = 50, FLASH_COST = 30, FLASH_RANGE = 3;
+const GEM = 10, CHEST = 50, FLASH_COST = 30, FLASH_RANGE = 3;
 const DEATHS = {
-  bug: ['Жук оказался из коллекторов.', 'Банк переживёт. А ты нет.', 'Жук тоже хотел нору. Твою.'],
+  bug: ['Коллектор нашёл должника.', 'Банк передал твоё дело коллекторам.', 'Они всего лишь хотели поговорить.'],
   fall: ['Придавило. Почти как ставкой.', 'Страховку жизни надо было брать.', 'Клад нашёл тебя сам.'],
 };
 
@@ -58,7 +58,7 @@ function loadLevel(index, total, message) {
     index, total, message, score: 0, light: 100, want: null, flash: 0, time: 0,
     ready: false, won: false, paused: false,
     dug: new Set(), clay: new Set(), stone: new Set(), gems: new Set(), flies: new Set(),
-    money: new Set(), objects: [], bugs: [],
+    objects: [], bugs: [],
   };
   LEVELS[index].map.forEach((row, y) => [...row].forEach((c, x) => {
     const k = key(x, y);
@@ -100,11 +100,6 @@ function collect() {
     popup(m.x, m.y, `+${GEM}`, '#8dffc4');
     sound(880);
   }
-  if (state.money.delete(k)) {
-    state.score += MONEY;
-    popup(m.x, m.y, `+${MONEY} ₽`, '#ffd23f');
-    sound(1320, 0.2);
-  }
   if (state.flies.delete(k)) {
     state.light = Math.min(100, state.light + 40);
     popup(m.x, m.y, 'Свет!', '#e9ff6b');
@@ -125,6 +120,13 @@ function moveMole(dt) {
     const [dx, dy] = DIRS[state.want];
     const x = m.x + dx, y = m.y + dy;
     m.dir = state.want;
+    const chest = objectAt(x, y);
+    if (chest && chest.chest && !chest.fallen) {
+      state.objects.splice(state.objects.indexOf(chest), 1);
+      state.score += CHEST;
+      popup(x, y, `+${CHEST} ₽`, '#ffd23f');
+      sound(1320, 0.2);
+    }
     if (!passable(x, y)) return;
     const k = key(x, y);
     step(m, state.want, state.dug.has(k) ? 4.5 : state.clay.has(k) ? 1.8 : 3.8);
@@ -133,13 +135,7 @@ function moveMole(dt) {
 }
 
 function land(o) {
-  if (o.chest && o.fallen > 1) {
-    state.objects.splice(state.objects.indexOf(o), 1);
-    state.money.add(key(o.x, o.y));
-    sound(200, 0.25);
-  } else if (o.fallen) {
-    sound(90, 0.15);
-  }
+  if (o.fallen) sound(90, 0.15);
   o.fallen = 0;
   o.wobble = 0;
 }
