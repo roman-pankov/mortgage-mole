@@ -14,7 +14,11 @@ const DEATHS = {
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const button = document.getElementById('flash');
-let state, audio;
+let state, audio, started;
+
+function track(goal) {
+  if (window.ym) window.ym(METRIKA_ID, 'reachGoal', goal, { level: state.index + 1 });
+}
 
 const key = (x, y) => x + ',' + y;
 const inside = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
@@ -79,6 +83,7 @@ function advance(a, dt) {
 
 function die(reason) {
   const phrases = DEATHS[reason];
+  track('death');
   sound(110, 0.4, 'sawtooth');
   loadLevel(state.index, state.total, phrases[Math.floor(Math.random() * phrases.length)]);
 }
@@ -222,12 +227,14 @@ function update(dt) {
   const m = state.mole;
   if (exitOpen() && m.t === 1 && m.x === state.exit[0] && m.y === state.exit[1]) {
     const total = state.total + state.score;
+    track('level_done');
     sound(660, 0.5, 'triangle');
     if (state.index + 1 < LEVELS.length) {
       loadLevel(state.index + 1, total, 'Платёж внесён. Следующий через месяц.');
     } else {
       state.total = total;
       state.won = true;
+      track('game_done');
     }
   }
 }
@@ -365,6 +372,10 @@ function go(dir) {
   if (state.won) return loadLevel(0, 0);
   state.paused = false;
   if (dir) state.ready = true;
+  if (dir && !started) {
+    started = true;
+    track('game_start');
+  }
   state.want = dir;
 }
 
